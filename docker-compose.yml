@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: source
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d source"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  scheduler:
+    image: mageai/mageai:latest
+    command: /app/run_app.sh mage start scheduler
+    ports:
+      - "6789:6789"
+    volumes:
+      - ./mage_data:/home/src
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  spark-notebook:
+    build: .
+    container_name: spark-notebook
+    ports:
+      - "8888:8888"
+      - "4040:4040"
+    volumes:
+      - ./notebooks:/workspace/notebooks
+      - ./data:/workspace/data
+    environment:
+      - PYSPARK_PYTHON=python
+      - PYSPARK_DRIVER_PYTHON=python
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
